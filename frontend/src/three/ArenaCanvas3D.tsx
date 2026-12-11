@@ -78,7 +78,7 @@ export const ArenaCanvas3D: React.FC<Props> = ({ snapshot }) => {
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(theme.bgColor);
-    scene.fog = new THREE.Fog(theme.bgColor, 18, 36);
+    scene.fog = new THREE.Fog(theme.bgColor, 26, 52);
 
     const camera = new THREE.PerspectiveCamera(44, el.clientWidth / el.clientHeight, 0.1, 100);
     camera.position.set(center, 15.5, center + 10.5);
@@ -92,8 +92,9 @@ export const ArenaCanvas3D: React.FC<Props> = ({ snapshot }) => {
     el.innerHTML = '';
     el.appendChild(renderer.domElement);
 
-    const amb = new THREE.AmbientLight(theme.ambientColor, 0.75);
-    const dir = new THREE.DirectionalLight('#ffffff', 1.15);
+    const hemi = new THREE.HemisphereLight('#ffffff', theme.groundB, 0.85);
+    const amb = new THREE.AmbientLight(theme.ambientColor, 0.45);
+    const dir = new THREE.DirectionalLight('#fffbeb', 1.15);
     dir.position.set(center + 8, 18, center + 6);
     dir.castShadow = true;
     dir.shadow.mapSize.set(1024, 1024);
@@ -101,28 +102,34 @@ export const ArenaCanvas3D: React.FC<Props> = ({ snapshot }) => {
     dir.shadow.camera.right = 12;
     dir.shadow.camera.top = 12;
     dir.shadow.camera.bottom = -12;
-    scene.add(amb, dir);
+    scene.add(hemi, amb, dir);
 
     // Floor tiles
-    const tileGeo = new THREE.BoxGeometry(1, 0.2, 1);
-    const matA = new THREE.MeshStandardMaterial({ color: theme.groundA, roughness: 0.85 });
-    const matB = new THREE.MeshStandardMaterial({ color: theme.groundB, roughness: 0.85 });
-    const wallGeo = new THREE.BoxGeometry(0.96, 0.95, 0.96);
-    const wallMat = new THREE.MeshStandardMaterial({ color: theme.wallColor, roughness: 0.65 });
+    const tileGeo = new THREE.BoxGeometry(1, 0.24, 1);
+    const matA = new THREE.MeshStandardMaterial({ color: theme.groundA, roughness: 0.65 });
+    const matB = new THREE.MeshStandardMaterial({ color: theme.groundB, roughness: 0.65 });
+    const wallBaseGeo = new THREE.BoxGeometry(0.94, 0.72, 0.94);
+    const wallCapGeo = new THREE.BoxGeometry(0.98, 0.24, 0.98);
+    const wallMat = new THREE.MeshStandardMaterial({ color: theme.wallColor, roughness: 0.45 });
+    const wallCapMat = new THREE.MeshStandardMaterial({ color: theme.wallCapColor, roughness: 0.38 });
 
     for (let y = 0; y < gridSize; y++) {
       for (let x = 0; x < gridSize; x++) {
         const tile = new THREE.Mesh(tileGeo, (x + y) % 2 === 0 ? matA : matB);
-        tile.position.set(x, -0.1, y);
+        tile.position.set(x, -0.12, y);
         tile.receiveShadow = true;
         scene.add(tile);
 
         if (snap0.grid[y][x] === 1) {
-          const wall = new THREE.Mesh(wallGeo, wallMat);
-          wall.position.set(x, 0.475, y);
+          const wall = new THREE.Mesh(wallBaseGeo, wallMat);
+          wall.position.set(x, 0.36, y);
           wall.castShadow = true;
           wall.receiveShadow = true;
-          scene.add(wall);
+          const wallCap = new THREE.Mesh(wallCapGeo, wallCapMat);
+          wallCap.position.set(x, 0.82, y);
+          wallCap.castShadow = true;
+          wallCap.receiveShadow = true;
+          scene.add(wall, wallCap);
         }
       }
     }
