@@ -185,15 +185,15 @@ export class AuthoritativeGameEngine {
     let ny = p.y + dy * dist;
 
     // Corner-assist alignment toward track center
-    const alignRate = Math.min(1, dist * 1.8);
+    const alignRate = Math.min(1, dist * 2.2);
     if (dx !== 0) {
       const targetY = Math.round(p.y);
-      if (Math.abs(targetY - p.y) <= 0.35) {
+      if (Math.abs(targetY - p.y) <= 0.49) {
         ny = p.y + (targetY - p.y) * alignRate;
       }
     } else if (dy !== 0) {
       const targetX = Math.round(p.x);
-      if (Math.abs(targetX - p.x) <= 0.35) {
+      if (Math.abs(targetX - p.x) <= 0.49) {
         nx = p.x + (targetX - p.x) * alignRate;
       }
     }
@@ -211,6 +211,42 @@ export class AuthoritativeGameEngine {
       p.y = ny;
       p.gridX = Math.round(p.x);
       p.gridY = Math.round(p.y);
+    } else if (dx !== 0) {
+      // Slide toward lane center if blocked by a corner while turning horizontally
+      const targetY = Math.round(p.y);
+      const diffY = targetY - p.y;
+      if (Math.abs(diffY) > 0.001 && Math.abs(diffY) <= 0.49) {
+        const stepY = Math.sign(diffY) * Math.min(Math.abs(diffY), dist);
+        const slidY = p.y + stepY;
+        const laneX = Math.round(p.x) + dx;
+        if (
+          laneX >= 0 &&
+          laneX < GRID_SIZE &&
+          this.grid[targetY]?.[laneX] === 0 &&
+          this.canOccupy(p, p.x, slidY, 0, Math.sign(diffY))
+        ) {
+          p.y = slidY;
+          p.gridY = Math.round(p.y);
+        }
+      }
+    } else if (dy !== 0) {
+      // Slide toward lane center if blocked by a corner while turning vertically
+      const targetX = Math.round(p.x);
+      const diffX = targetX - p.x;
+      if (Math.abs(diffX) > 0.001 && Math.abs(diffX) <= 0.49) {
+        const stepX = Math.sign(diffX) * Math.min(Math.abs(diffX), dist);
+        const slidX = p.x + stepX;
+        const laneY = Math.round(p.y) + dy;
+        if (
+          laneY >= 0 &&
+          laneY < GRID_SIZE &&
+          this.grid[laneY]?.[targetX] === 0 &&
+          this.canOccupy(p, slidX, p.y, Math.sign(diffX), 0)
+        ) {
+          p.x = slidX;
+          p.gridX = Math.round(p.x);
+        }
+      }
     }
   }
 
@@ -523,6 +559,7 @@ export class AuthoritativeGameEngine {
             owner_id: b.ownerId,
             is_remote: b.isRemote,
           })),
+          active_explosions: this.explosions.flatMap((e) => e.cells.map((c) => [c.x, c.y])),
           powerups: this.powerups.map((pu) => ({ x: pu.x, y: pu.y, type: pu.type })),
           players: this.players.map((p) => ({
             id: p.id,

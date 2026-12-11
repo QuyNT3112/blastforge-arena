@@ -22,6 +22,7 @@ export interface PlayerInput {
 export interface EquippedCosmetics {
   characterKey: string;
   skinKey?: string;
+  customColor?: string;
   bombSkinKey: string;
   explosionKey: string;
   trailKey: string;

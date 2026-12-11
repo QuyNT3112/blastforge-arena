@@ -129,7 +129,7 @@ def find_nearest_safe_tile(
             new_path = path + [(nx, ny)]
             if (nx, ny) not in danger:
                 return new_path
-            if danger[(nx, ny)] > len(new_path) * 0.25:
+            if danger[(nx, ny)] > len(new_path) * 0.28:
                 visited.add((nx, ny))
                 queue.append(((nx, ny), new_path))
     return None
@@ -238,6 +238,8 @@ def decide_ai_action(req: AIDecisionRequest) -> AIDecisionResponse:
     pos = (me.grid_x, me.grid_y)
     bomb_set = {(b.x, b.y) for b in req.bombs}
     danger = compute_danger_map(req.grid, req.bombs, req.grid_size)
+    for ex, ey in req.active_explosions:
+        danger[(ex, ey)] = 0.0
     opponents = [p for p in req.players if p.id != me.id and p.alive]
 
     # Check if AI has an active remote bomb that can hit an opponent safely
@@ -331,12 +333,27 @@ def decide_ai_action(req: AIDecisionRequest) -> AIDecisionResponse:
                             reason="tactical_bomb_and_retreat",
                         )
             elif random.random() < 0.5:
-                return AIDecisionResponse(
-                    ai_player_id=me.id,
-                    move=MoveDirection.NONE,
-                    place_bomb=True,
-                    reason="easy_place_bomb",
+                sim_bomb = BombInfo(
+                    x=pos[0],
+                    y=pos[1],
+                    range=me.bomb_range,
+                    fuse_remaining=2.5,
+                    owner_id=me.id,
                 )
+                sim_danger = compute_danger_map(
+                    req.grid, req.bombs + [sim_bomb], req.grid_size
+                )
+                sim_bombs = bomb_set | {pos}
+                escape = find_nearest_safe_tile(
+                    pos, req.grid, sim_bombs, sim_danger, req.grid_size, me.has_bomb_pass
+                )
+                if escape and len(escape) > 1:
+                    return AIDecisionResponse(
+                        ai_player_id=me.id,
+                        move=direction_to(pos, escape[1]),
+                        place_bomb=True,
+                        reason="easy_place_bomb",
+                    )
 
     # 3. Seek valuable power-ups (Normal & Hard)
     if req.difficulty != AIDifficulty.EASY and req.powerups:

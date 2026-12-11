@@ -52,6 +52,7 @@ class AIDecisionRequest(BaseModel):
     # 0 = empty, 1 = indestructible wall, 2 = destructible crate
     grid: List[List[int]]
     bombs: List[BombInfo] = []
+    active_explosions: List[Tuple[int, int]] = []
     powerups: List[PowerUpInfo] = []
     players: List[PlayerInfo]
     ai_player_id: str
@@ -62,6 +63,7 @@ class AIBatchDecisionRequest(BaseModel):
     grid_size: int = 15
     grid: List[List[int]]
     bombs: List[BombInfo] = []
+    active_explosions: List[Tuple[int, int]] = []
     powerups: List[PowerUpInfo] = []
     players: List[PlayerInfo]
     ai_targets: List[Tuple[str, AIDifficulty]]

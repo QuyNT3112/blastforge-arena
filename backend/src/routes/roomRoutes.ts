@@ -19,6 +19,7 @@ roomRouter.post('/create', requireAuth, (req: AuthenticatedRequest, res) => {
     const body = z
       .object({
         mode: z.enum(['solo', 'online']),
+        customColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
         settings: z
           .object({
             arenaCode: z.enum(['GREEN_FOREST', 'DESERT_TEMPLE', 'FROZEN_CASTLE']).optional(),
@@ -33,7 +34,7 @@ roomRouter.post('/create', requireAuth, (req: AuthenticatedRequest, res) => {
       })
       .parse(req.body);
 
-    const room = roomManager.createRoom(req.auth!.userId, body.mode, body.settings);
+    const room = roomManager.createRoom(req.auth!.userId, body.mode, body.settings, body.customColor);
     if (body.mode === 'solo') {
       roomManager.startMatch(room.id, req.auth!.userId);
     }
@@ -45,8 +46,13 @@ roomRouter.post('/create', requireAuth, (req: AuthenticatedRequest, res) => {
 
 roomRouter.post('/join', requireAuth, (req: AuthenticatedRequest, res) => {
   try {
-    const { roomCodeOrId } = z.object({ roomCodeOrId: z.string().min(1) }).parse(req.body);
-    const room = roomManager.joinRoom(roomCodeOrId, req.auth!.userId);
+    const { roomCodeOrId, customColor } = z
+      .object({
+        roomCodeOrId: z.string().min(1),
+        customColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+      })
+      .parse(req.body);
+    const room = roomManager.joinRoom(roomCodeOrId, req.auth!.userId, customColor);
     res.json({ room: roomManager.serializeRoom(room) });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to join room' });

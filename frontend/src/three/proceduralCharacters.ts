@@ -19,9 +19,16 @@ const CHARACTER_PALETTES: Record<string, CharacterPalette> = {
   skin_gold_pyro: { primary: '#fbbf24', secondary: '#ffffff', accent: '#78350f' },
 };
 
-export function createProceduralCharacter(characterKey: string, skinKey?: string): THREE.Group {
+export function createProceduralCharacter(
+  characterKey: string,
+  skinKey?: string,
+  customColor?: string,
+): THREE.Group {
   const key = skinKey && CHARACTER_PALETTES[skinKey] ? skinKey : characterKey;
-  const pal = CHARACTER_PALETTES[key] ?? CHARACTER_PALETTES.char_pyro_bot;
+  const basePal = CHARACTER_PALETTES[key] ?? CHARACTER_PALETTES.char_pyro_bot;
+  const pal: CharacterPalette = customColor
+    ? { ...basePal, primary: customColor }
+    : basePal;
 
   const root = new THREE.Group();
   root.name = 'character_root';

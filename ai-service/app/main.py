@@ -24,6 +24,7 @@ def decide_batch(req: AIBatchDecisionRequest) -> List[AIDecisionResponse]:
             grid_size=req.grid_size,
             grid=req.grid,
             bombs=req.bombs,
+            active_explosions=req.active_explosions,
             powerups=req.powerups,
             players=req.players,
             ai_player_id=ai_id,

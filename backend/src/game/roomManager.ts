@@ -67,7 +67,12 @@ class RoomManager {
     return Array.from(this.rooms.values()).find((r) => r.code === upper);
   }
 
-  public createRoom(hostUserId: string, mode: 'solo' | 'online', partialSettings?: Partial<RoomSettings>): GameRoom {
+  public createRoom(
+    hostUserId: string,
+    mode: 'solo' | 'online',
+    partialSettings?: Partial<RoomSettings>,
+    customColor?: string,
+  ): GameRoom {
     const user = memStore.users.get(hostUserId);
     const hostName = user?.username ?? 'Player';
 
@@ -81,6 +86,9 @@ class RoomManager {
       isPrivate: mode === 'solo' ? true : (partialSettings?.isPrivate ?? false),
       extraLifeEnabled: partialSettings?.extraLifeEnabled ?? true,
     };
+
+    const cosmetics = resolveEquippedCosmetics(hostUserId);
+    if (customColor) cosmetics.customColor = customColor;
 
     const room: GameRoom = {
       id: uuidv4(),
@@ -97,7 +105,7 @@ class RoomManager {
           isAi: false,
           ready: true,
           connected: true,
-          cosmetics: resolveEquippedCosmetics(hostUserId),
+          cosmetics,
         },
       ],
       engine: null,
@@ -108,13 +116,14 @@ class RoomManager {
     return room;
   }
 
-  public joinRoom(roomIdOrCode: string, userId: string): GameRoom {
+  public joinRoom(roomIdOrCode: string, userId: string, customColor?: string): GameRoom {
     const room = this.getRoom(roomIdOrCode);
     if (!room) throw new Error('Room not found');
 
     const existing = room.slots.find((s) => s.userId === userId);
     if (existing) {
       existing.connected = true;
+      if (customColor) existing.cosmetics.customColor = customColor;
       return room;
     }
 
@@ -128,6 +137,8 @@ class RoomManager {
     }
 
     const user = memStore.users.get(userId);
+    const joinCosmetics = resolveEquippedCosmetics(userId);
+    if (customColor) joinCosmetics.customColor = customColor;
     room.slots.push({
       slot: room.slots.length,
       userId,
@@ -135,7 +146,7 @@ class RoomManager {
       isAi: false,
       ready: false,
       connected: true,
-      cosmetics: resolveEquippedCosmetics(userId),
+      cosmetics: joinCosmetics,
     });
     this.broadcastRoomState(room);
     return room;

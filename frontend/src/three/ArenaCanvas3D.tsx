@@ -33,6 +33,7 @@ export interface SnapshotPlayer {
   cosmetics: {
     characterKey: string;
     skinKey?: string;
+    customColor?: string;
     bombSkinKey: string;
     explosionKey: string;
     trailKey: string;
@@ -185,7 +186,11 @@ export const ArenaCanvas3D: React.FC<Props> = ({ snapshot }) => {
       for (const p of snap.players) {
         let entry = playerMeshes.get(p.id);
         if (!entry) {
-          const group = createProceduralCharacter(p.cosmetics.characterKey, p.cosmetics.skinKey);
+          const group = createProceduralCharacter(
+            p.cosmetics.characterKey,
+            p.cosmetics.skinKey,
+            p.cosmetics.customColor,
+          );
           const shield = new THREE.Mesh(
             new THREE.SphereGeometry(0.55, 14, 12),
             new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.32, wireframe: true }),

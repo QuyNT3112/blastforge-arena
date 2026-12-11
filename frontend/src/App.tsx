@@ -42,6 +42,7 @@ export function App() {
   const [maxPlayers, setMaxPlayers] = useState(4);
   const [aiFill, setAiFill] = useState(true);
   const [isPrivate, setIsPrivate] = useState(false);
+  const [charColor, setCharColor] = useState<string>(() => localStorage.getItem('bf_char_color') ?? '#ef4444');
   const [joinCode, setJoinCode] = useState('');
   const [publicRooms, setPublicRooms] = useState<RoomSummary[]>([]);
   const [activeRoom, setActiveRoom] = useState<RoomSummary | null>(null);
@@ -117,6 +118,7 @@ export function App() {
           method: 'POST',
           body: JSON.stringify({
             mode: 'solo',
+            customColor: charColor,
             settings: { arenaCode, aiDifficulty, maxPlayers, aiFill: true },
           }),
         },
@@ -138,6 +140,7 @@ export function App() {
           method: 'POST',
           body: JSON.stringify({
             mode: 'online',
+            customColor: charColor,
             settings: { arenaCode, aiDifficulty, maxPlayers, aiFill, isPrivate },
           }),
         },
@@ -156,7 +159,7 @@ export function App() {
     try {
       const res = await apiFetch<{ room: RoomSummary }>(
         '/rooms/join',
-        { method: 'POST', body: JSON.stringify({ roomCodeOrId: codeOrId.trim() }) },
+        { method: 'POST', body: JSON.stringify({ roomCodeOrId: codeOrId.trim(), customColor: charColor }) },
         token,
       );
       setActiveRoom(res.room);
@@ -422,6 +425,40 @@ export function App() {
                       <label className="flex items-center gap-2 text-xs">
                         <input type="checkbox" checked={isPrivate} onChange={(e) => setIsPrivate(e.target.checked)} />
                         Private Room
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* Character Color Picker */}
+                  <div className="space-y-1.5">
+                    <span className="text-xs text-slate-400">Character Color</span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {['#ef4444', '#3b82f6', '#22c55e', '#f59e0b', '#a855f7', '#06b6d4', '#ec4899', '#f97316'].map((c) => (
+                        <button
+                          key={c}
+                          type="button"
+                          onClick={() => {
+                            setCharColor(c);
+                            localStorage.setItem('bf_char_color', c);
+                          }}
+                          className={`w-7 h-7 rounded-full border-2 transition ${
+                            charColor.toLowerCase() === c ? 'border-white scale-110' : 'border-slate-700 hover:scale-105'
+                          }`}
+                          style={{ backgroundColor: c }}
+                          title={c}
+                        />
+                      ))}
+                      <label className="flex items-center gap-1.5 text-xs text-slate-300 bg-slate-950 border border-slate-700 rounded-full px-2.5 py-1 cursor-pointer">
+                        <input
+                          type="color"
+                          value={charColor}
+                          onChange={(e) => {
+                            setCharColor(e.target.value);
+                            localStorage.setItem('bf_char_color', e.target.value);
+                          }}
+                          className="w-4 h-4 bg-transparent border-0 cursor-pointer p-0"
+                        />
+                        <span>Custom</span>
                       </label>
                     </div>
                   </div>
