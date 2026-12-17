@@ -1,0 +1,4 @@
+project-includes = ["ai-service/app", "ai-service/tests"]
+project-excludes = ["**/node_modules", "**/.venv", "**/dist"]
+search-path = ["ai-service"]
+python-interpreter-path = "ai-service/.venv/Scripts/python.exe"

@@ -51,55 +51,559 @@ export function createProceduralBomb(bombSkinKey: string): THREE.Group {
   return group;
 }
 
-const POWERUP_COLORS: Record<string, { color: string; shape: 'box' | 'octa' | 'torus' | 'cone' }> = {
-  bomb_up: { color: '#3b82f6', shape: 'octa' },
-  fire_up: { color: '#ff4d6d', shape: 'cone' },
-  speed_up: { color: '#22c55e', shape: 'cone' },
-  shield: { color: '#06b6d4', shape: 'torus' },
-  remote_bomb: { color: '#a855f7', shape: 'box' },
-  bomb_kick: { color: '#f97316', shape: 'box' },
-  bomb_pass: { color: '#ec4899', shape: 'torus' },
-  fire_suit: { color: '#fbbf24', shape: 'octa' },
-  slow: { color: '#94a3b8', shape: 'box' },
-  extra_life: { color: '#10b981', shape: 'octa' },
+interface PowerUpStyle {
+  color: string;
+  accent: string;
+  isDebuff?: boolean;
+}
+
+const POWERUP_STYLES: Record<string, PowerUpStyle> = {
+  bomb_up: { color: '#3b82f6', accent: '#93c5fd' },
+  fire_up: { color: '#ff4d6d', accent: '#fde047' },
+  speed_up: { color: '#22c55e', accent: '#fef08a' },
+  shield: { color: '#06b6d4', accent: '#e0f2fe' },
+  remote_bomb: { color: '#a855f7', accent: '#f43f5e' },
+  bomb_kick: { color: '#f97316', accent: '#fed7aa' },
+  bomb_pass: { color: '#ec4899', accent: '#fbcfe8' },
+  fire_suit: { color: '#f59e0b', accent: '#ef4444' },
+  slow: { color: '#64748b', accent: '#c084fc', isDebuff: true },
+  extra_life: { color: '#f43f5e', accent: '#6ee7b7' },
 };
 
+function makeGlossyMat(color: string, emissiveIntensity = 0.35, metalness = 0.25, roughness = 0.2): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({
+    color,
+    emissive: color,
+    emissiveIntensity,
+    metalness,
+    roughness,
+  });
+}
+
+function makeMetalMat(color: string, roughness = 0.22): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({
+    color,
+    metalness: 0.72,
+    roughness,
+  });
+}
+
+function createExtrudedShape(
+  shape: THREE.Shape,
+  depth = 0.12,
+  bevelSize = 0.025,
+  bevelThickness = 0.025,
+): THREE.ExtrudeGeometry {
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth,
+    bevelEnabled: true,
+    bevelSegments: 3,
+    steps: 1,
+    bevelSize,
+    bevelThickness,
+  });
+  geo.center();
+  return geo;
+}
+
+function buildBombUpIcon(style: PowerUpStyle): THREE.Group {
+  const icon = new THREE.Group();
+
+  // Mini glossy cobalt bomb
+  const body = new THREE.Mesh(
+    new THREE.SphereGeometry(0.21, 20, 16),
+    makeGlossyMat(style.color, 0.3, 0.35, 0.18),
+  );
+  body.castShadow = true;
+  icon.add(body);
+
+  // Specular highlight
+  const shine = new THREE.Mesh(
+    new THREE.SphereGeometry(0.055, 8, 8),
+    new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.8 }),
+  );
+  shine.position.set(-0.07, 0.1, 0.14);
+  icon.add(shine);
+
+  // Golden cap & spark
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.075, 0.06, 12), makeMetalMat('#fbbf24'));
+  cap.position.y = 0.21;
+  icon.add(cap);
+
+  const spark = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.06, 0),
+    new THREE.MeshBasicMaterial({ color: '#fef08a' }),
+  );
+  spark.position.set(0.03, 0.29, 0);
+  icon.add(spark);
+
+  // Bold 3D "+" badge floating on the side
+  const plusMat = makeGlossyMat('#fef08a', 0.55, 0.1, 0.2);
+  const plusV = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.2, 0.05), plusMat);
+  const plusH = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.065, 0.05), plusMat);
+  const plusGroup = new THREE.Group();
+  plusGroup.add(plusV, plusH);
+  plusGroup.position.set(0.2, 0.14, 0.14);
+  icon.add(plusGroup);
+
+  return icon;
+}
+
+function buildFireUpIcon(style: PowerUpStyle): THREE.Group {
+  const icon = new THREE.Group();
+
+  // Outer flame silhouette (extruded stylized flame)
+  const flameShape = new THREE.Shape();
+  flameShape.moveTo(0, -0.24);
+  flameShape.bezierCurveTo(0.24, -0.2, 0.26, 0.05, 0.12, 0.18);
+  flameShape.bezierCurveTo(0.14, 0.06, 0.06, 0.12, 0.02, 0.3);
+  flameShape.bezierCurveTo(-0.08, 0.16, -0.06, 0.05, -0.14, 0.14);
+  flameShape.bezierCurveTo(-0.26, 0.02, -0.22, -0.2, 0, -0.24);
+
+  const outerFlame = new THREE.Mesh(
+    createExtrudedShape(flameShape, 0.1, 0.025, 0.025),
+    makeGlossyMat(style.color, 0.55, 0.1, 0.22),
+  );
+  outerFlame.castShadow = true;
+  icon.add(outerFlame);
+
+  // Inner bright core flame
+  const innerFlame = new THREE.Mesh(
+    createExtrudedShape(flameShape, 0.13, 0.015, 0.015),
+    makeGlossyMat(style.accent, 0.75, 0.05, 0.15),
+  );
+  innerFlame.scale.set(0.56, 0.58, 1);
+  innerFlame.position.y = -0.04;
+  icon.add(innerFlame);
+
+  // Floating ember sparks
+  const emberMat = new THREE.MeshBasicMaterial({ color: '#fef08a' });
+  const ember1 = new THREE.Mesh(new THREE.OctahedronGeometry(0.04, 0), emberMat);
+  ember1.position.set(0.2, 0.22, 0.06);
+  const ember2 = new THREE.Mesh(new THREE.OctahedronGeometry(0.032, 0), emberMat);
+  ember2.position.set(-0.18, 0.25, -0.04);
+  icon.add(ember1, ember2);
+
+  return icon;
+}
+
+function buildSpeedUpIcon(style: PowerUpStyle): THREE.Group {
+  const icon = new THREE.Group();
+
+  // Sharp 3D lightning bolt
+  const bolt = new THREE.Shape();
+  bolt.moveTo(0.06, 0.28);
+  bolt.lineTo(-0.18, 0.02);
+  bolt.lineTo(-0.02, 0.02);
+  bolt.lineTo(-0.1, -0.28);
+  bolt.lineTo(0.2, 0.01);
+  bolt.lineTo(0.03, 0.01);
+  bolt.closePath();
+
+  const boltMesh = new THREE.Mesh(
+    createExtrudedShape(bolt, 0.1, 0.02, 0.02),
+    makeGlossyMat(style.color, 0.5, 0.2, 0.18),
+  );
+  boltMesh.castShadow = true;
+  icon.add(boltMesh);
+
+  // Glowing golden speed trim
+  const trim = new THREE.Mesh(
+    createExtrudedShape(bolt, 0.12, 0.01, 0.01),
+    makeGlossyMat(style.accent, 0.7, 0.1, 0.15),
+  );
+  trim.scale.set(0.65, 0.65, 1);
+  icon.add(trim);
+
+  // Speed wing accents on both sides
+  const wingGeo = new THREE.BoxGeometry(0.14, 0.04, 0.03);
+  const wingMat = new THREE.MeshBasicMaterial({ color: '#bbf7d0' });
+  const w1 = new THREE.Mesh(wingGeo, wingMat);
+  w1.position.set(-0.22, 0.08, 0);
+  w1.rotation.z = 0.25;
+  const w2 = new THREE.Mesh(wingGeo, wingMat);
+  w2.position.set(-0.24, -0.02, 0);
+  w2.rotation.z = 0.25;
+  icon.add(w1, w2);
+
+  return icon;
+}
+
+function buildShieldIcon(style: PowerUpStyle): THREE.Group {
+  const icon = new THREE.Group();
+
+  // Classic heater shield silhouette
+  const shieldShape = new THREE.Shape();
+  shieldShape.moveTo(0, 0.26);
+  shieldShape.lineTo(0.22, 0.18);
+  shieldShape.quadraticCurveTo(0.22, -0.08, 0, -0.26);
+  shieldShape.quadraticCurveTo(-0.22, -0.08, -0.22, 0.18);
+  shieldShape.closePath();
+
+  // Metallic rim
+  const rim = new THREE.Mesh(
+    createExtrudedShape(shieldShape, 0.08, 0.025, 0.025),
+    makeMetalMat(style.accent, 0.18),
+  );
+  rim.castShadow = true;
+  icon.add(rim);
+
+  // Glowing cyan energy face
+  const face = new THREE.Mesh(
+    createExtrudedShape(shieldShape, 0.1, 0.015, 0.015),
+    makeGlossyMat(style.color, 0.55, 0.2, 0.12),
+  );
+  face.scale.set(0.8, 0.8, 1);
+  icon.add(face);
+
+  // Central diamond crest
+  const crest = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.075, 0),
+    makeGlossyMat('#ffffff', 0.6, 0.3, 0.1),
+  );
+  crest.scale.set(0.8, 1.15, 0.5);
+  crest.position.z = 0.06;
+  icon.add(crest);
+
+  return icon;
+}
+
+function buildRemoteBombIcon(style: PowerUpStyle): THREE.Group {
+  const icon = new THREE.Group();
+
+  // Handheld detonator body
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(0.24, 0.34, 0.12),
+    makeGlossyMat(style.color, 0.35, 0.35, 0.22),
+  );
+  body.castShadow = true;
+  icon.add(body);
+
+  // Metallic antenna
+  const antenna = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.018, 0.022, 0.18, 8),
+    makeMetalMat('#e2e8f0'),
+  );
+  antenna.position.set(0.07, 0.24, 0);
+  icon.add(antenna);
+
+  const tip = new THREE.Mesh(
+    new THREE.SphereGeometry(0.036, 10, 10),
+    new THREE.MeshBasicMaterial({ color: '#fde047' }),
+  );
+  tip.position.set(0.07, 0.34, 0);
+  icon.add(tip);
+
+  // Signal wave arcs above antenna
+  const waveMat = new THREE.MeshBasicMaterial({ color: '#e9d5ff', transparent: true, opacity: 0.85 });
+  const wave1 = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.014, 6, 16, Math.PI), waveMat);
+  wave1.position.set(0.07, 0.34, 0);
+  const wave2 = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.012, 6, 16, Math.PI), waveMat);
+  wave2.position.set(0.07, 0.34, 0);
+  icon.add(wave1, wave2);
+
+  // Big red detonation button
+  const btn = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.065, 0.07, 0.05, 14),
+    makeGlossyMat(style.accent, 0.65, 0.1, 0.15),
+  );
+  btn.rotation.x = Math.PI / 2;
+  btn.position.set(0, 0.04, 0.07);
+  icon.add(btn);
+
+  // Small indicator LED
+  const led = new THREE.Mesh(
+    new THREE.BoxGeometry(0.12, 0.04, 0.02),
+    new THREE.MeshBasicMaterial({ color: '#38bdf8' }),
+  );
+  led.position.set(0, -0.09, 0.065);
+  icon.add(led);
+
+  return icon;
+}
+
+function buildBombKickIcon(style: PowerUpStyle): THREE.Group {
+  const icon = new THREE.Group();
+
+  // Dynamic kicking boot
+  const bootGroup = new THREE.Group();
+  const bootMat = makeGlossyMat(style.color, 0.35, 0.2, 0.25);
+  const soleMat = makeGlossyMat('#ffffff', 0.15, 0.1, 0.4);
+
+  const ankle = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.085, 0.22, 12), bootMat);
+  ankle.position.set(-0.07, 0.08, 0);
+  ankle.castShadow = true;
+
+  const foot = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.11, 0.15), bootMat);
+  foot.position.set(0.02, -0.05, 0);
+  foot.castShadow = true;
+
+  const toe = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 10), bootMat);
+  toe.scale.set(1.15, 0.78, 1);
+  toe.position.set(0.14, -0.05, 0);
+
+  const sole = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.035, 0.16), soleMat);
+  sole.position.set(0.03, -0.115, 0);
+
+  bootGroup.add(ankle, foot, toe, sole);
+  bootGroup.rotation.z = 0.28;
+  bootGroup.position.set(-0.06, 0.04, 0);
+  icon.add(bootGroup);
+
+  // Mini bomb being kicked + impact chevron
+  const miniBomb = new THREE.Mesh(
+    new THREE.SphereGeometry(0.1, 12, 10),
+    makeMetalMat('#334155', 0.25),
+  );
+  miniBomb.position.set(0.21, -0.04, 0);
+  icon.add(miniBomb);
+
+  const impact = new THREE.Mesh(
+    new THREE.ConeGeometry(0.06, 0.14, 4),
+    new THREE.MeshBasicMaterial({ color: '#fef08a' }),
+  );
+  impact.rotation.z = -Math.PI / 2;
+  impact.position.set(0.12, 0.12, 0.08);
+  icon.add(impact);
+
+  return icon;
+}
+
+function buildBombPassIcon(style: PowerUpStyle): THREE.Group {
+  const icon = new THREE.Group();
+
+  // Translucent ghost bomb
+  const ghostBomb = new THREE.Mesh(
+    new THREE.SphereGeometry(0.2, 18, 14),
+    new THREE.MeshStandardMaterial({
+      color: style.color,
+      emissive: style.color,
+      emissiveIntensity: 0.45,
+      transparent: true,
+      opacity: 0.42,
+      roughness: 0.15,
+    }),
+  );
+  icon.add(ghostBomb);
+
+  // Holographic ring around bomb
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(0.25, 0.022, 8, 24),
+    new THREE.MeshBasicMaterial({ color: style.accent }),
+  );
+  ring.rotation.x = Math.PI / 3;
+  icon.add(ring);
+
+  // Solid bright pass-through arrow piercing straight through the bomb
+  const arrowMat = makeGlossyMat('#ffffff', 0.65, 0.2, 0.15);
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.46, 10), arrowMat);
+  shaft.rotation.z = -Math.PI / 2;
+  const head = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.16, 10), arrowMat);
+  head.rotation.z = -Math.PI / 2;
+  head.position.x = 0.25;
+  icon.add(shaft, head);
+
+  return icon;
+}
+
+function buildFireSuitIcon(style: PowerUpStyle): THREE.Group {
+  const icon = new THREE.Group();
+
+  // Protective chestplate silhouette
+  const armorShape = new THREE.Shape();
+  armorShape.moveTo(-0.1, 0.24);
+  armorShape.lineTo(-0.06, 0.17);
+  armorShape.lineTo(0.06, 0.17);
+  armorShape.lineTo(0.1, 0.24);
+  armorShape.lineTo(0.24, 0.18);
+  armorShape.lineTo(0.2, 0.02);
+  armorShape.lineTo(0.15, -0.22);
+  armorShape.lineTo(0, -0.26);
+  armorShape.lineTo(-0.15, -0.22);
+  armorShape.lineTo(-0.2, 0.02);
+  armorShape.lineTo(-0.24, 0.18);
+  armorShape.closePath();
+
+  const plate = new THREE.Mesh(
+    createExtrudedShape(armorShape, 0.12, 0.025, 0.025),
+    makeMetalMat(style.color, 0.2),
+  );
+  plate.castShadow = true;
+  icon.add(plate);
+
+  // Heat-resistant crimson core emblem on chest
+  const core = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.09, 0),
+    makeGlossyMat(style.accent, 0.65, 0.2, 0.15),
+  );
+  core.scale.set(0.85, 1.15, 0.6);
+  core.position.set(0, 0.02, 0.08);
+  icon.add(core);
+
+  return icon;
+}
+
+function buildSlowIcon(style: PowerUpStyle): THREE.Group {
+  const icon = new THREE.Group();
+
+  // Heavy iron weight / kettlebell
+  const weight = new THREE.Mesh(
+    new THREE.SphereGeometry(0.2, 16, 14),
+    makeMetalMat('#475569', 0.45),
+  );
+  weight.scale.set(1.08, 0.92, 1.08);
+  weight.position.y = -0.04;
+  weight.castShadow = true;
+  icon.add(weight);
+
+  // Top handle
+  const handle = new THREE.Mesh(
+    new THREE.TorusGeometry(0.1, 0.032, 8, 16, Math.PI),
+    makeMetalMat('#94a3b8', 0.35),
+  );
+  handle.position.y = 0.12;
+  icon.add(handle);
+
+  // Downward debuff arrow on front
+  const arrowMat = makeGlossyMat(style.accent, 0.6, 0.1, 0.2);
+  const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.12, 0.04), arrowMat);
+  shaft.position.set(0, 0.01, 0.2);
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.1, 4), arrowMat);
+  tip.rotation.x = Math.PI;
+  tip.rotation.y = Math.PI / 4;
+  tip.position.set(0, -0.08, 0.2);
+  icon.add(shaft, tip);
+
+  return icon;
+}
+
+function buildExtraLifeIcon(style: PowerUpStyle): THREE.Group {
+  const icon = new THREE.Group();
+
+  // Plump 3D heart
+  const heart = new THREE.Shape();
+  heart.moveTo(0, -0.22);
+  heart.bezierCurveTo(-0.04, -0.2, -0.26, -0.04, -0.26, 0.11);
+  heart.bezierCurveTo(-0.26, 0.23, -0.14, 0.28, -0.05, 0.22);
+  heart.bezierCurveTo(-0.02, 0.19, 0, 0.15, 0, 0.13);
+  heart.bezierCurveTo(0, 0.15, 0.02, 0.19, 0.05, 0.22);
+  heart.bezierCurveTo(0.14, 0.28, 0.26, 0.23, 0.26, 0.11);
+  heart.bezierCurveTo(0.26, -0.04, 0.04, -0.2, 0, -0.22);
+
+  const heartMesh = new THREE.Mesh(
+    createExtrudedShape(heart, 0.12, 0.035, 0.035),
+    makeGlossyMat(style.color, 0.45, 0.15, 0.14),
+  );
+  heartMesh.castShadow = true;
+  icon.add(heartMesh);
+
+  // Cute glossy highlight
+  const shine = new THREE.Mesh(
+    new THREE.SphereGeometry(0.045, 8, 8),
+    new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85 }),
+  );
+  shine.position.set(-0.11, 0.13, 0.09);
+  icon.add(shine);
+
+  // Emerald halo ring
+  const halo = new THREE.Mesh(
+    new THREE.TorusGeometry(0.28, 0.018, 8, 24),
+    new THREE.MeshBasicMaterial({ color: style.accent }),
+  );
+  halo.rotation.x = Math.PI / 2.3;
+  icon.add(halo);
+
+  return icon;
+}
+
 export function createProceduralPowerUp(type: string): THREE.Group {
-  const cfg = POWERUP_COLORS[type] ?? { color: '#eab308', shape: 'box' };
+  const style = POWERUP_STYLES[type] ?? { color: '#eab308', accent: '#fef08a' };
   const group = new THREE.Group();
 
-  const pedestal = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.3, 0.34, 0.08, 16),
-    new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.3, metalness: 0.1 }),
+  // Multi-tiered glossy pedestal
+  const base = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.32, 0.36, 0.06, 20),
+    new THREE.MeshStandardMaterial({
+      color: style.isDebuff ? '#1e293b' : '#ffffff',
+      roughness: 0.25,
+      metalness: 0.15,
+    }),
   );
-  pedestal.position.y = 0.05;
-  group.add(pedestal);
+  base.position.y = 0.03;
+  base.receiveShadow = true;
+  group.add(base);
 
+  const innerDeck = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.24, 0.27, 0.03, 20),
+    makeGlossyMat(style.color, 0.35, 0.3, 0.2),
+  );
+  innerDeck.position.y = 0.075;
+  group.add(innerDeck);
+
+  // Neon rim ring
   const rim = new THREE.Mesh(
-    new THREE.TorusGeometry(0.31, 0.03, 8, 18),
-    new THREE.MeshBasicMaterial({ color: cfg.color }),
+    new THREE.TorusGeometry(0.32, 0.028, 10, 24),
+    new THREE.MeshBasicMaterial({ color: style.color }),
   );
   rim.rotation.x = Math.PI / 2;
-  rim.position.y = 0.09;
+  rim.position.y = 0.065;
+  rim.name = 'pu_rim';
   group.add(rim);
 
-  const mat = new THREE.MeshStandardMaterial({
-    color: cfg.color,
-    emissive: cfg.color,
-    emissiveIntensity: 0.45,
-    roughness: 0.2,
-  });
+  // Subtle vertical energy aura column
+  const aura = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.26, 0.3, 0.55, 18, 1, true),
+    new THREE.MeshBasicMaterial({
+      color: style.color,
+      transparent: true,
+      opacity: 0.14,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }),
+  );
+  aura.position.y = 0.35;
+  aura.name = 'pu_aura';
+  group.add(aura);
 
-  let iconGeo: THREE.BufferGeometry;
-  if (cfg.shape === 'octa') iconGeo = new THREE.OctahedronGeometry(0.24, 0);
-  else if (cfg.shape === 'torus') iconGeo = new THREE.TorusGeometry(0.17, 0.065, 10, 16);
-  else if (cfg.shape === 'cone') iconGeo = new THREE.ConeGeometry(0.19, 0.36, 8);
-  else iconGeo = new THREE.BoxGeometry(0.28, 0.28, 0.28);
+  let icon: THREE.Group;
+  switch (type) {
+    case 'bomb_up':
+      icon = buildBombUpIcon(style);
+      break;
+    case 'fire_up':
+      icon = buildFireUpIcon(style);
+      break;
+    case 'speed_up':
+      icon = buildSpeedUpIcon(style);
+      break;
+    case 'shield':
+      icon = buildShieldIcon(style);
+      break;
+    case 'remote_bomb':
+      icon = buildRemoteBombIcon(style);
+      break;
+    case 'bomb_kick':
+      icon = buildBombKickIcon(style);
+      break;
+    case 'bomb_pass':
+      icon = buildBombPassIcon(style);
+      break;
+    case 'fire_suit':
+      icon = buildFireSuitIcon(style);
+      break;
+    case 'slow':
+      icon = buildSlowIcon(style);
+      break;
+    case 'extra_life':
+      icon = buildExtraLifeIcon(style);
+      break;
+    default:
+      icon = buildBombUpIcon(style);
+      break;
+  }
 
-  const icon = new THREE.Mesh(iconGeo, mat);
-  icon.position.y = 0.42;
+  icon.position.y = 0.44;
   icon.name = 'pu_icon';
-  icon.castShadow = true;
   group.add(icon);
 
   return group;

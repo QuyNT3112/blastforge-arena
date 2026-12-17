@@ -2,13 +2,30 @@ from typing import List
 from fastapi import FastAPI
 from .models import AIBatchDecisionRequest, AIDecisionRequest, AIDecisionResponse
 from .engine import decide_ai_action
+from .routers import (
+    analytics_router,
+    mapgen_router,
+    matchmaking_router,
+    ml_ai_router,
+    simulation_router,
+)
 
-app = FastAPI(title="BlastForge Arena AI Service", version="1.0.0")
+app = FastAPI(
+    title="BlastForge Arena Intelligence Service",
+    description="FastAPI microservice for tactical & ML/RL AI bots, anti-cheat analytics, headless simulation, MMR matchmaking, and symmetric map validation.",
+    version="2.0.0",
+)
+
+app.include_router(ml_ai_router)
+app.include_router(analytics_router)
+app.include_router(simulation_router)
+app.include_router(matchmaking_router)
+app.include_router(mapgen_router)
 
 
 @app.get("/health")
 def health() -> dict:
-    return {"status": "ok", "service": "blastforge-ai"}
+    return {"status": "ok", "service": "blastforge-ai", "version": "2.0.0"}
 
 
 @app.post("/decide", response_model=AIDecisionResponse)

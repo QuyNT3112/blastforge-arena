@@ -257,8 +257,13 @@ export const ArenaCanvas3D: React.FC<Props> = ({ snapshot }) => {
         }
         const icon = pm.getObjectByName('pu_icon');
         if (icon) {
-          icon.rotation.y = t * 2.4;
-          icon.position.y = 0.38 + Math.sin(t * 4) * 0.08;
+          icon.rotation.y = t * 2.2;
+          icon.position.y = 0.45 + Math.sin(t * 3.8 + pu.x + pu.y) * 0.065;
+        }
+        const aura = pm.getObjectByName('pu_aura');
+        if (aura) {
+          const pulse = 1 + Math.sin(t * 4.2 + pu.x) * 0.07;
+          aura.scale.set(pulse, 1, pulse);
         }
       }
       for (const [id, pm] of powerupMeshes.entries()) {
