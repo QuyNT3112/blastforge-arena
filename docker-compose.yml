@@ -41,6 +41,9 @@ services:
       - "8000:8000"
     environment:
       AI_LOG_LEVEL: info
+      JWT_ACCESS_SECRET: dev_access_secret_change_in_prod
+      JWT_REFRESH_SECRET: dev_refresh_secret_change_in_prod
+      CORS_ORIGIN: http://localhost:5173
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 10s
@@ -78,6 +81,7 @@ services:
       - "5173:5173"
     environment:
       VITE_API_URL: http://localhost:4000/api
+      VITE_CORE_API_URL: http://localhost:8000/api
       VITE_WS_URL: ws://localhost:4000/ws
     depends_on:
       - backend
