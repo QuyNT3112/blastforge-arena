@@ -1,7 +1,12 @@
 import { v4 as uuidv4 } from 'uuid';
 import { env } from '../config/env.js';
 import { memStore } from '../db/database.js';
-import { generateArenaGrid, GRID_SIZE, SPAWN_POINTS } from './arenaGenerator.js';
+import { GRID_SIZE, SPAWN_POINTS } from './arenaGenerator.js';
+import {
+  HeatmapEventInput,
+  takeValidatedGrid,
+  TelemetrySample,
+} from '../services/intelligenceClient.js';
 import {
   AIDifficulty,
   BombState,
@@ -58,12 +63,14 @@ export class AuthoritativeGameEngine {
   private aiTickCounter = 0;
   private aiPending = false;
   private nextElimRank: number;
+  public readonly telemetrySamples: TelemetrySample[] = [];
+  public readonly heatmapEvents: HeatmapEventInput[] = [];
 
   constructor(roomId: string, roomCode: string, settings: RoomSettings, slots: LobbySlot[]) {
     this.roomId = roomId;
     this.roomCode = roomCode;
     this.settings = settings;
-    this.grid = generateArenaGrid();
+    this.grid = takeValidatedGrid();
     this.timeRemaining = settings.matchDurationSec;
     this.nextElimRank = slots.length;
 
@@ -144,6 +151,22 @@ export class AuthoritativeGameEngine {
         p.input.detonateRemote = false;
       }
       this.checkPowerUpPickup(p);
+    }
+
+    if (this.tick % 10 === 0 && this.telemetrySamples.length < 2000) {
+      for (const p of this.players) {
+        this.telemetrySamples.push({
+          player_id: p.id,
+          timestamp: Number(this.elapsedSeconds.toFixed(2)),
+          x: p.x,
+          y: p.y,
+          speed_stat: p.speed,
+          is_slowed: p.slowUntil > this.elapsedSeconds,
+          alive: p.alive,
+          active_bombs: p.activeBombs,
+          max_bombs: p.maxBombs,
+        });
+      }
     }
 
     // 3. Countdown bombs & trigger explosions
@@ -333,6 +356,9 @@ export class AuthoritativeGameEngine {
     this.bombs.push(bomb);
     p.activeBombs += 1;
     p.standingOnBombIds.add(bomb.id);
+    if (this.heatmapEvents.length < 1500) {
+      this.heatmapEvents.push({ x: gx, y: gy, event_type: 'bomb', weight: 1.0 });
+    }
   }
 
   private detonatePlayerRemoteBombs(p: MatchParticipantState): void {
@@ -462,6 +488,9 @@ export class AuthoritativeGameEngine {
     if (idx === -1) return;
     const [pu] = this.powerups.splice(idx, 1);
     p.powerupsCollected += 1;
+    if (this.heatmapEvents.length < 1500) {
+      this.heatmapEvents.push({ x: pu.x, y: pu.y, event_type: 'powerup_pickup', weight: 1.5 });
+    }
     const now = this.elapsedSeconds;
 
     switch (pu.type) {

@@ -3,6 +3,7 @@ import { WebSocket } from 'ws';
 import { memStore } from '../db/database.js';
 import { resolveEquippedCosmetics } from '../services/economyService.js';
 import { recordMatchCompletion } from '../services/progressionService.js';
+import { submitMatchIntelligence, warmValidatedMapPool } from '../services/intelligenceClient.js';
 import { AuthoritativeGameEngine, TICK_RATE } from './gameEngine.js';
 import { AIDifficulty, LobbySlot, MoveDir, RoomSettings } from './types.js';
 
@@ -75,6 +76,7 @@ class RoomManager {
   ): GameRoom {
     const user = memStore.users.get(hostUserId);
     const hostName = user?.username ?? 'Player';
+    warmValidatedMapPool();
 
     const maxPlayers = Math.min(8, Math.max(4, partialSettings?.maxPlayers ?? 4));
     const settings: RoomSettings = {
@@ -301,6 +303,14 @@ class RoomManager {
     });
 
     this.broadcast(room, { type: 'match_ended', winnerId: room.engine.winnerId, isDraw: room.engine.isDraw });
+
+    submitMatchIntelligence({
+      matchId: room.id,
+      gridSize: room.engine.grid.length,
+      grid: room.engine.grid,
+      samples: room.engine.telemetrySamples,
+      events: room.engine.heatmapEvents,
+    });
   }
 
   public attachClient(roomId: string, userId: string, ws: WebSocket): void {

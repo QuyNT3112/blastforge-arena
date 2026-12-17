@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { memStore } from '../db/database.js';
 import { AuthenticatedRequest, requireAuth, requireRole } from '../middleware/auth.js';
 import { applyWalletTransaction } from '../services/economyService.js';
+import { matchIntelligenceStore, proxyFastApiPost } from '../services/intelligenceClient.js';
 
 export const adminRouter = Router();
 
@@ -124,4 +125,40 @@ adminRouter.patch('/config', (req: AuthenticatedRequest, res) => {
 
 adminRouter.get('/reports', (_req, res) => {
   res.json({ reports: memStore.reports });
+});
+
+adminRouter.get('/intelligence/:matchId', (req, res) => {
+  const record = matchIntelligenceStore.get(String(req.params.matchId));
+  if (!record) {
+    res.status(404).json({ error: 'Intelligence report not found for match' });
+    return;
+  }
+  res.json(record);
+});
+
+adminRouter.post('/simulate', async (req, res) => {
+  try {
+    const result = await proxyFastApiPost('/simulation/run', req.body, 30000);
+    res.json(result);
+  } catch (err) {
+    res.status(502).json({ error: err instanceof Error ? err.message : 'Simulation service unavailable' });
+  }
+});
+
+adminRouter.post('/matchmaking/balance', async (req, res) => {
+  try {
+    const result = await proxyFastApiPost('/matchmaking/balance', req.body, 10000);
+    res.json(result);
+  } catch (err) {
+    res.status(502).json({ error: err instanceof Error ? err.message : 'Matchmaking service unavailable' });
+  }
+});
+
+adminRouter.post('/matchmaking/recommend', async (req, res) => {
+  try {
+    const result = await proxyFastApiPost('/matchmaking/recommend', req.body, 10000);
+    res.json(result);
+  } catch (err) {
+    res.status(502).json({ error: err instanceof Error ? err.message : 'Recommendation service unavailable' });
+  }
 });
