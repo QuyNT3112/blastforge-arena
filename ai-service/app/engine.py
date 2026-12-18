@@ -323,7 +323,7 @@ def decide_ai_action(req: AIDecisionRequest) -> AIDecisionResponse:
                 escape = find_nearest_safe_tile(
                     pos, req.grid, sim_bombs, sim_danger, req.grid_size, me.has_bomb_pass
                 )
-                if escape and len(escape) > 1:
+                if escape and 1 < len(escape) <= 5:
                     # Hard AI prefers higher-value targets or trapping opponents
                     if req.difficulty == AIDifficulty.NORMAL or score >= 15:
                         return AIDecisionResponse(
@@ -347,7 +347,7 @@ def decide_ai_action(req: AIDecisionRequest) -> AIDecisionResponse:
                 escape = find_nearest_safe_tile(
                     pos, req.grid, sim_bombs, sim_danger, req.grid_size, me.has_bomb_pass
                 )
-                if escape and len(escape) > 1:
+                if escape and 1 < len(escape) <= 5:
                     return AIDecisionResponse(
                         ai_player_id=me.id,
                         move=direction_to(pos, escape[1]),

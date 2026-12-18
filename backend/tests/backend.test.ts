@@ -86,4 +86,37 @@ describe('Economy, Shop & Idempotency', () => {
     const eq = equipInventoryItem(user.id, 'movement_trail', trailEntry.id);
     expect(eq.movement_trail).toBe(trailEntry.id);
   });
+
+  it('latches placeBomb input across subsequent move-only packets before step()', async () => {
+    const { AuthoritativeGameEngine } = await import('../src/game/gameEngine.js');
+    const cosmetics = {
+      characterKey: 'char_pyro_bot',
+      bombSkinKey: 'bomb_classic',
+      explosionKey: 'expl_classic',
+      trailKey: 'trail_none',
+      victoryKey: 'victory_jump',
+    };
+    const engine = new AuthoritativeGameEngine(
+      'room-latch',
+      'LATCH1',
+      {
+        arenaCode: 'GREEN_FOREST',
+        matchDurationSec: 180,
+        aiFill: false,
+        aiDifficulty: 'normal',
+        maxPlayers: 4,
+        isPrivate: true,
+        extraLifeEnabled: false,
+      },
+      [
+        { slot: 0, userId: 'u-human', name: 'Human', isAi: false, ready: true, connected: true, cosmetics },
+        { slot: 1, userId: 'u-other', name: 'Other', isAi: false, ready: true, connected: true, cosmetics },
+      ],
+    );
+
+    engine.setPlayerInput('u-human', 'none', true, false);
+    engine.setPlayerInput('u-human', 'right', false, false);
+    engine.step();
+    expect(engine.bombs.length).toBe(1);
+  });
 });

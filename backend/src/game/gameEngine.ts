@@ -117,7 +117,11 @@ export class AuthoritativeGameEngine {
   public setPlayerInput(playerId: string, move: MoveDir, placeBomb: boolean, detonateRemote: boolean): void {
     const p = this.players.find((pl) => pl.id === playerId || pl.userId === playerId);
     if (!p || !p.alive || p.isAi) return;
-    p.input = { move, placeBomb, detonateRemote };
+    p.input = {
+      move,
+      placeBomb: p.input.placeBomb || placeBomb,
+      detonateRemote: p.input.detonateRemote || detonateRemote,
+    };
   }
 
   public step(): void {
@@ -572,7 +576,7 @@ export class AuthoritativeGameEngine {
 
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 90);
+      const timer = setTimeout(() => controller.abort(), 400);
       const res = await fetch(`${env.aiServiceUrl}/decide-batch`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
