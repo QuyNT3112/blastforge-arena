@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Backpack, Coins, Flame, Gem, LogOut, Play, ShieldAlert, ShoppingBag, Trophy, Users } from 'lucide-react';
 import { apiFetch } from './api/client';
 import { AdminPage } from './pages/AdminPage';
+import { PowerUpGuide } from './components/PowerUpGuide';
 import { ArenaView } from './pages/ArenaView';
 import { InventoryPage } from './pages/InventoryPage';
 import { ProgressionPage } from './pages/ProgressionPage';
@@ -520,6 +521,7 @@ export function App() {
                 </div>
               </div>
             )}
+            <PowerUpGuide />
           </div>
         ) : tab === 'shop' ? (
           <ShopPage token={token} onBalanceUpdate={() => loadMe(token)} />

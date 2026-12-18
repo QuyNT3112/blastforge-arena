@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Bomb, Flame, Heart, Shield, Trophy, Zap } from 'lucide-react';
 import { WS_BASE } from '../api/client';
 import { ArenaCanvas3D, Snapshot } from '../three/ArenaCanvas3D';
+import { PowerUpGuide } from '../components/PowerUpGuide';
 
 interface Props {
   roomId: string;
@@ -171,6 +172,9 @@ export const ArenaView: React.FC<Props> = ({ roomId, token, currentUserId, onExi
               <div className="text-xs font-bold text-amber-400">{p.eliminations} KO</div>
             </div>
           ))}
+          <div className="pt-2">
+            <PowerUpGuide compact />
+          </div>
         </div>
       </div>
     </div>

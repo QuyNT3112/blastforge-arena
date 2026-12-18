@@ -22,8 +22,21 @@ export function requireAuth(req: AuthenticatedRequest, res: Response, next: Next
   const token = header.slice(7);
   try {
     const decoded = jwt.verify(token, env.jwtAccessSecret) as AuthPayload;
-    const user = memStore.users.get(decoded.userId);
-    if (!user || user.accountStatus !== 'active') {
+    let user = memStore.users.get(decoded.userId);
+    if (!user) {
+      // User authenticated via FastAPI Core Platform; sync lightweight session record for Game Server
+      user = {
+        id: decoded.userId,
+        username: decoded.username,
+        normalizedEmail: `${decoded.username.toLowerCase()}@synced.local`,
+        passwordHash: '',
+        role: decoded.role ?? 'player',
+        accountStatus: 'active',
+        createdAt: new Date().toISOString(),
+      };
+      memStore.users.set(decoded.userId, user);
+    }
+    if (user.accountStatus !== 'active') {
       res.status(403).json({ error: 'Account is suspended or inactive' });
       return;
     }
