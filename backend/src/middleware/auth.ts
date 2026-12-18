@@ -2,6 +2,7 @@ import { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
 import { memStore, UserRecord } from '../db/database.js';
+import { initializeAccountData } from '../services/authService.js';
 
 export interface AuthPayload {
   userId: string;
@@ -35,6 +36,7 @@ export function requireAuth(req: AuthenticatedRequest, res: Response, next: Next
         createdAt: new Date().toISOString(),
       };
       memStore.users.set(decoded.userId, user);
+      initializeAccountData(decoded.userId, decoded.username);
     }
     if (user.accountStatus !== 'active') {
       res.status(403).json({ error: 'Account is suspended or inactive' });
