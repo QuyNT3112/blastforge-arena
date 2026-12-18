@@ -32,10 +32,39 @@ export const ArenaView: React.FC<Props> = ({ roomId, token, currentUserId, onExi
 
   const wsRef = useRef<WebSocket | null>(null);
   const keysRef = useRef<Set<string>>(new Set());
+  const pendingBombRef = useRef(false);
+  const pendingDetonateRef = useRef(false);
 
   useEffect(() => {
     const ws = new WebSocket(`${WS_BASE}?token=${encodeURIComponent(token)}&roomId=${encodeURIComponent(roomId)}`);
     wsRef.current = ws;
+
+    const sendInput = (placeBomb = false, detonateRemote = false) => {
+      if (ws.readyState !== WebSocket.OPEN) {
+        if (placeBomb) pendingBombRef.current = true;
+        if (detonateRemote) pendingDetonateRef.current = true;
+        return;
+      }
+      const keys = keysRef.current;
+      let move: 'none' | 'up' | 'down' | 'left' | 'right' = 'none';
+      if (keys.has('KeyW') || keys.has('ArrowUp')) move = 'up';
+      else if (keys.has('KeyS') || keys.has('ArrowDown')) move = 'down';
+      else if (keys.has('KeyA') || keys.has('ArrowLeft')) move = 'left';
+      else if (keys.has('KeyD') || keys.has('ArrowRight')) move = 'right';
+
+      const doBomb = placeBomb || pendingBombRef.current;
+      const doDetonate = detonateRemote || pendingDetonateRef.current;
+      pendingBombRef.current = false;
+      pendingDetonateRef.current = false;
+
+      ws.send(JSON.stringify({ type: 'player_input', move, placeBomb: doBomb, detonateRemote: doDetonate }));
+    };
+
+    ws.onopen = () => {
+      if (pendingBombRef.current || pendingDetonateRef.current || keysRef.current.size > 0) {
+        sendInput(false, false);
+      }
+    };
 
     ws.onmessage = (ev) => {
       try {
@@ -46,18 +75,6 @@ export const ArenaView: React.FC<Props> = ({ roomId, token, currentUserId, onExi
       } catch {
         // ignore
       }
-    };
-
-    const sendInput = (placeBomb = false, detonateRemote = false) => {
-      if (ws.readyState !== WebSocket.OPEN) return;
-      const keys = keysRef.current;
-      let move: 'none' | 'up' | 'down' | 'left' | 'right' = 'none';
-      if (keys.has('KeyW') || keys.has('ArrowUp')) move = 'up';
-      else if (keys.has('KeyS') || keys.has('ArrowDown')) move = 'down';
-      else if (keys.has('KeyA') || keys.has('ArrowLeft')) move = 'left';
-      else if (keys.has('KeyD') || keys.has('ArrowRight')) move = 'right';
-
-      ws.send(JSON.stringify({ type: 'player_input', move, placeBomb, detonateRemote }));
     };
 
     const onKeyDown = (e: KeyboardEvent) => {

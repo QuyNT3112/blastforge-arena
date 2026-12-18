@@ -25,7 +25,17 @@ def default_spawn_points(grid_size: int) -> List[Tuple[int, int]]:
 def _safe_spawn_zone(grid_size: int) -> Set[Tuple[int, int]]:
     zone: Set[Tuple[int, int]] = set()
     for sx, sy in default_spawn_points(grid_size):
-        for dx, dy in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
+        for dx, dy in (
+            (0, 0),
+            (1, 0),
+            (-1, 0),
+            (0, 1),
+            (0, -1),
+            (2, 0),
+            (-2, 0),
+            (0, 2),
+            (0, -2),
+        ):
             nx, ny = sx + dx, sy + dy
             if 1 <= nx < grid_size - 1 and 1 <= ny < grid_size - 1:
                 zone.add((nx, ny))

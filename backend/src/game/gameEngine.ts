@@ -22,7 +22,7 @@ import {
 
 export const TICK_RATE = 25;
 export const TICK_DT = 1 / TICK_RATE;
-const DEFAULT_FUSE_SEC = 2.5;
+const DEFAULT_FUSE_SEC = 1.5;
 const EXPLOSION_VISUAL_SEC = 0.55;
 
 const DIRS: Record<Exclude<MoveDir, 'none'>, { dx: number; dy: number }> = {
@@ -208,7 +208,7 @@ export class AuthoritativeGameEngine {
     let ny = p.y + dy * dist;
 
     // Corner-assist alignment toward track center
-    const alignRate = Math.min(1, dist * 2.2);
+    const alignRate = Math.min(1, dist * 3.8);
     if (dx !== 0) {
       const targetY = Math.round(p.y);
       if (Math.abs(targetY - p.y) <= 0.49) {
@@ -621,7 +621,7 @@ export class AuthoritativeGameEngine {
           if (ai && ai.alive) {
             ai.input = {
               move: dec.move,
-              placeBomb: dec.place_bomb,
+              placeBomb: this.elapsedSeconds >= 1.5 ? dec.place_bomb : false,
               detonateRemote: dec.detonate_remote,
             };
           }

@@ -129,7 +129,7 @@ def find_nearest_safe_tile(
             new_path = path + [(nx, ny)]
             if (nx, ny) not in danger:
                 return new_path
-            if danger[(nx, ny)] > len(new_path) * 0.28:
+            if danger[(nx, ny)] > len(new_path) * 0.32:
                 visited.add((nx, ny))
                 queue.append(((nx, ny), new_path))
     return None
